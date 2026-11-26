@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Desk Clock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Helvetica+Neue:wght@100;200&family=Inter:wght@100;200;300;400&family=Roboto:wght@100;300&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --digit-color: #d4d4d8;
+      --bg-color: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+      color: var(--digit-color);
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Roboto', 'Helvetica Neue', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .ultra-thin-digits {
+      font-family: 'Roboto', 'Helvetica Neue', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 100;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--digit-color);
+      transition: color 0.25s ease, opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    /* Native hardware-accelerated horizontal scroll-snap container + JS drag support */
+    #slider-track {
+      display: flex;
+      flex-direction: row;
+      width: 100vw;
+      height: 100vh;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      cursor: grab;
+    }
+
+    #slider-track::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    #slider-track.dragging {
+      scroll-snap-type: none;
+      scroll-behavior: auto;
+      cursor: grabbing;
+    }
+
+    .slide-view {
+      flex: 0 0 100vw;
+      width: 100vw;
+      min-width: 100vw;
+      height: 100vh;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 2rem;
+    }
+
+    .clock-size {
+      font-size: clamp(3.5rem, 19vw, 22rem);
+    }
+
+    .sub-seconds {
+      font-size: clamp(1.4rem, 6.5vw, 7.5rem);
+      opacity: 0.55;
+      margin-left: 0.12em;
+    }
+
+    /* Clock anchor keeps digits in the exact vertical center while placing date below */
+    .clock-center-anchor {
+      position: relative;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+    }
+
+    .clock-date-label {
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-top: clamp(0.6rem, 2.2vh, 1.5rem);
+      white-space: nowrap;
+      font-family: 'Roboto', 'Helvetica Neue', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 200;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-size: clamp(0.75rem, 2.1vw, 1.35rem);
+      color: #71717a;
+      pointer-events: none;
+    }
+
+    @media (orientation: landscape) and (max-height: 520px) {
+      .clock-date-label {
+        margin-top: clamp(0.35rem, 1.4vh, 0.75rem);
+        font-size: clamp(0.7rem, 2.8vh, 1.05rem);
+      }
+    }
+
+    /* Weather View */
+    .weather-single-temp {
+      font-size: clamp(3.5rem, 17vw, 18rem);
+    }
+
+    .weather-icon-single {
+      width: clamp(2.8rem, 10.5vw, 10rem);
+      height: clamp(2.8rem, 10.5vw, 10rem);
+      opacity: 0.72;
+      stroke-width: 1.2;
+      flex-shrink: 0;
+    }
+
+    .weather-loc-label {
+      font-family: 'Roboto', 'Helvetica Neue', 'Inter', sans-serif;
+      font-weight: 200;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      font-size: clamp(0.7rem, 1.7vw, 1.15rem);
+      color: #71717a;
+      pointer-events: none;
+    }
+
+    .weather-metrics-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(1.4rem, 4.5vw, 3.5rem);
+      margin-top: clamp(1rem, 3vh, 2.2rem);
+      pointer-events: none;
+    }
+
+    .weather-metric-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .weather-metric-val {
+      font-weight: 100;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.3rem, 3.6vw, 2.6rem);
+      color: #d4d4d8;
+      line-height: 1.1;
+    }
+
+    .weather-metric-lbl {
+      font-weight: 200;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      font-size: clamp(0.55rem, 1.2vw, 0.8rem);
+      color: #52525b;
+    }
+
+    /* Calendar View: Top-aligned and compact in landscape so 5/6-week months never jump or overflow */
+    .calendar-slide {
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: clamp(2.2rem, 10vh, 5.5rem);
+      padding-bottom: 1.5rem;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+
+    .calendar-container {
+      width: min(92vw, 34rem);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      pointer-events: none;
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: clamp(0.75rem, 2.5vh, 1.6rem);
+      padding: 0 0.25rem;
+    }
+
+    .cal-month-title {
+      font-weight: 100;
+      font-size: clamp(1.5rem, 4.8vw, 2.75rem);
+      letter-spacing: -0.02em;
+      color: #e4e4e7;
+      text-transform: capitalize;
+    }
+
+    .cal-year-title {
+      font-weight: 100;
+      font-size: clamp(1.25rem, 3.8vw, 2.1rem);
+      letter-spacing: 0.04em;
+      color: #71717a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      margin-bottom: clamp(0.35rem, 1.4vh, 0.9rem);
+    }
+
+    .cal-weekday {
+      font-weight: 200;
+      font-size: clamp(0.65rem, 1.8vw, 0.85rem);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #52525b;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      row-gap: clamp(0.2rem, 1.1vh, 0.65rem);
+      column-gap: 0.15rem;
+      text-align: center;
+    }
+
+    .cal-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: clamp(2.1rem, 6.2vh, 3.4rem);
+    }
+
+    .cal-day-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: clamp(1.9rem, 5.4vh, 3rem);
+      height: clamp(1.9rem, 5.4vh, 3rem);
+      border-radius: 9999px;
+      font-weight: 100;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.05rem, 3.4vw, 1.75rem);
+      color: #d4d4d8;
+    }
+
+    .cal-day-num.is-today {
+      border: 1px solid #d4d4d8;
+      color: #ffffff;
+      font-weight: 200;
+    }
+
+    .cal-day-num.is-weekend {
+      color: #71717a;
+    }
+
+    .cal-day-num.is-today.is-weekend {
+      color: #ffffff;
+    }
+
+    @media (orientation: landscape) {
+      .calendar-slide {
+        padding-top: clamp(0.85rem, 4.2vh, 2rem);
+        padding-bottom: 0.75rem;
+      }
+      .calendar-container {
+        width: min(86vw, 38rem);
+      }
+      .cal-header {
+        margin-bottom: clamp(0.3rem, 1.4vh, 0.8rem);
+      }
+      .cal-month-title {
+        font-size: clamp(1.1rem, 5vh, 1.95rem);
+      }
+      .cal-year-title {
+        font-size: clamp(0.95rem, 4.2vh, 1.6rem);
+      }
+      .cal-weekdays {
+        margin-bottom: clamp(0.18rem, 0.8vh, 0.45rem);
+      }
+      .cal-weekday {
+        font-size: clamp(0.55rem, 2.1vh, 0.76rem);
+      }
+      .cal-grid {
+        row-gap: clamp(0.08rem, 0.55vh, 0.32rem);
+      }
+      .cal-cell {
+        height: clamp(1.4rem, 9.5vh, 2.5rem);
+      }
+      .cal-day-num {
+        width: clamp(1.3rem, 8.4vh, 2.25rem);
+        height: clamp(1.3rem, 8.4vh, 2.25rem);
+        font-size: clamp(0.82rem, 4vh, 1.3rem);
+      }
+    }
+
+    #btn-settings {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 30;
+      padding: 0.75rem;
+      background: transparent;
+      border: none;
+      color: #52525b;
+      cursor: pointer;
+    }
+    #btn-settings:hover, #btn-settings:active {
+      color: #e4e4e7;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Subtle visual alert animations (non-intrusive for talks/conferences) */
+    @keyframes pulse-visual-amber {
+      0%, 100% {
+        background-color: #000000;
+        box-shadow: inset 0 0 0px rgba(245, 158, 11, 0);
+      }
+      50% {
+        background-color: #291a02;
+        box-shadow: inset 0 0 90px rgba(245, 158, 11, 0.45);
+      }
+    }
+
+    @keyframes pulse-visual-final {
+      0%, 100% {
+        background-color: #000000;
+        color: #d4d4d8;
+        box-shadow: inset 0 0 0px rgba(255, 255, 255, 0);
+      }
+      50% {
+        background-color: #e4e4e7;
+        color: #000000;
+        box-shadow: inset 0 0 120px rgba(255, 255, 255, 0.85);
+      }
+    }
+
+    body.alert-partial-visual {
+      animation: pulse-visual-amber 1.1s ease-in-out infinite;
+    }
+
+    body.alert-final-visual {
+      animation: pulse-visual-final 1s ease-in-out infinite;
+    }
+
+    body.alert-final-visual .ultra-thin-digits {
+      color: inherit;
+    }
+
+    .paused-breathing {
+      opacity: 0.42;
+    }
+
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 2px;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="relative select-none">
+
+  <!-- Infinite 5-View Horizontal Swipe Track (with boundary clones at index 0 and index 6) -->
+  <div id="slider-track">
+    <!-- Clone of View 4: Calendar (Left Wrap Boundary) -->
+    <section class="slide-view calendar-slide" data-logical-mode="4" data-clone="true" aria-hidden="true">
+      <div class="calendar-container calendar-mount"></div>
+    </section>
+
+    <!-- View 0: Desk Clock (Modo Reloj) -->
+    <section id="view-clock" class="slide-view" data-logical-mode="0" aria-label="Clock">
+      <div id="clock-touch-zone" class="clock-center-anchor cursor-pointer">
+        <div class="flex items-baseline justify-center" style="display:flex;align-items:baseline;justify-content:center;">
+          <span id="clock-hm" class="ultra-thin-digits clock-size clock-hm-text">00:00</span>
+          <span id="clock-s" class="ultra-thin-digits sub-seconds clock-s-text">00</span>
+        </div>
+        <div id="clock-date" class="clock-date-label clock-date-text"></div>
+      </div>
+    </section>
+
+    <!-- View 1: Programmable Timer (Modo Temporizador) -->
+    <section id="view-timer" class="slide-view" data-logical-mode="1" aria-label="Timer">
+      <div id="timer-touch-zone" class="flex items-baseline justify-center cursor-pointer" style="display:flex;align-items:baseline;justify-content:center;">
+        <span id="timer-main" class="ultra-thin-digits clock-size">20:00</span>
+      </div>
+    </section>
+
+    <!-- View 2: Stopwatch (Modo Cronómetro) -->
+    <section id="view-stopwatch" class="slide-view" data-logical-mode="2" aria-label="Stopwatch">
+      <div id="stopwatch-touch-zone" class="flex items-baseline justify-center cursor-pointer" style="display:flex;align-items:baseline;justify-content:center;">
+        <span id="sw-main" class="ultra-thin-digits clock-size">00:00</span>
+        <span id="sw-ms" class="ultra-thin-digits sub-seconds">.0</span>
+      </div>
+    </section>
+
+    <!-- View 3: Weather (Modo Clima - Localización Actual) -->
+    <section id="view-weather" class="slide-view" data-logical-mode="3" aria-label="Weather">
+      <div id="weather-touch-zone" class="w-full h-full flex items-center justify-center pointer-events-none" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+        <div id="weather-display-container" class="w-full flex flex-col items-center justify-center"></div>
+      </div>
+    </section>
+
+    <!-- View 4: Calendar (Modo Calendario) -->
+    <section id="view-calendar" class="slide-view calendar-slide" data-logical-mode="4" aria-label="Calendar">
+      <div id="calendar-touch-zone" class="calendar-container calendar-mount"></div>
+    </section>
+
+    <!-- Clone of View 0: Desk Clock (Right Wrap Boundary) -->
+    <section class="slide-view" data-logical-mode="0" data-clone="true" aria-hidden="true">
+      <div class="clock-center-anchor">
+        <div class="flex items-baseline justify-center" style="display:flex;align-items:baseline;justify-content:center;">
+          <span class="ultra-thin-digits clock-size clock-hm-text">00:00</span>
+          <span class="ultra-thin-digits sub-seconds clock-s-text">00</span>
+        </div>
+        <div class="clock-date-label clock-date-text"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Only other visible element on screen: Minimalist Settings Gear -->
+  <button
+    id="btn-settings"
+    type="button"
+    aria-label="Configuración"
+    class="fixed bottom-6 right-6 z-30 p-3 text-zinc-600 hover:text-zinc-300 active:text-zinc-100 transition-colors duration-200 focus:outline-none"
+  >
+    <svg style="width:24px;height:24px;" class="w-6 h-6 stroke-[1.3]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 2 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+
+  <!-- Contextual Minimalist Settings Overlay -->
+  <div
+    id="settings-modal"
+    class="fixed inset-0 z-40 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4"
+    style="position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0.92);align-items:center;justify-content:center;padding:1rem;"
+  >
+    <div class="w-full max-w-md bg-zinc-950 border border-zinc-800/80 rounded-2xl p-6 text-zinc-300 shadow-2xl max-h-[88vh] flex flex-col justify-between overflow-hidden" style="width:100%;max-width:28rem;background:#09090b;border:1px solid #27272a;border-radius:1rem;padding:1.25rem;color:#d4d4d8;">
+      
+      <!-- Top Contextual Mode Header inside Gear Modal -->
+      <div class="flex items-center justify-between border-b border-zinc-900 pb-4 mb-4" style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #18181b;padding-bottom:0.75rem;margin-bottom:0.75rem;">
+        <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+          <span id="settings-active-mode-title" class="text-xs uppercase tracking-widest text-zinc-200 font-medium">Configuración · Reloj</span>
+        </div>
+        <button id="btn-close-settings" type="button" class="p-1.5 text-zinc-500 hover:text-zinc-200 transition-colors" aria-label="Cerrar">
+          <svg style="width:20px;height:20px;" class="w-5 h-5 stroke-[1.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Master Sound / Visual Mode Toggle & Screen Bar -->
+      <div class="space-y-2 mb-4" style="margin-bottom:1rem;">
+        <button
+          id="btn-master-silent"
+          type="button"
+          class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/90 hover:bg-zinc-800 transition-colors"
+          style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:0.65rem 0.85rem;border-radius:0.75rem;border:1px solid #27272a;background:#18181b;"
+        >
+          <div class="flex items-center space-x-2.5" style="display:flex;align-items:center;gap:0.6rem;">
+            <span id="master-silent-icon" class="text-sm">🔔</span>
+            <div class="text-left" style="text-align:left;">
+              <div id="master-silent-title" class="text-xs font-medium text-zinc-100">Alertas Sonoras Activas</div>
+              <div id="master-silent-sub" class="text-[10px] text-zinc-400">Tocá para silenciar y transformar todas en visuales</div>
+            </div>
+          </div>
+          <span id="master-silent-badge" class="px-2.5 py-1 text-[11px] rounded-md bg-zinc-200 text-black font-medium">SONORAS</span>
+        </button>
+
+        <div class="flex items-center justify-between bg-zinc-900/60 border border-zinc-800/70 rounded-xl px-3 py-1.5" style="display:flex;align-items:center;justify-content:space-between;background:#121215;border:1px solid #27272a;border-radius:0.75rem;padding:0.4rem 0.75rem;">
+          <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+            <span id="wakelock-dot" class="w-2 h-2 rounded-full bg-emerald-400" style="width:8px;height:8px;border-radius:9999px;background:#34d399;display:inline-block;"></span>
+            <span id="wakelock-status" class="text-[11px] text-zinc-400 font-light">Wake Lock activo</span>
+          </div>
+          <div class="flex items-center space-x-1.5" style="display:flex;gap:0.35rem;">
+            <button id="btn-toggle-auto-fs" type="button" class="px-2 py-1 text-[10px] rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition-colors">
+              Auto-Full: ON
+            </button>
+            <button id="btn-fullscreen-now" type="button" class="px-2.5 py-1 text-[11px] rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition-colors">
+              Pantalla Completa
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Modal Body (Contextual to Active Screen) -->
+      <div class="overflow-y-auto pr-1 space-y-6 flex-1" style="max-height:60vh;overflow-y:auto;">
+
+        <!-- SECTION 0: CLOCK SETTINGS (Alarms + Format + Date) -->
+        <div id="settings-panel-clock" class="space-y-5">
+          <div class="flex items-center justify-between" style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="text-xs uppercase tracking-widest text-zinc-500">Formato, Segundos y Fecha</span>
+            <div class="flex items-center space-x-1.5" style="display:flex;gap:0.35rem;">
+              <button id="btn-toggle-24h" type="button" class="px-2.5 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-300">24h</button>
+              <button id="btn-toggle-seconds" type="button" class="px-2.5 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-300">Segundos</button>
+              <button id="btn-toggle-date" type="button" class="px-2.5 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-300">Fecha</button>
+            </div>
+          </div>
+
+          <div class="border-t border-zinc-900 pt-4">
+            <span class="text-xs uppercase tracking-widest text-zinc-500 block mb-3">Nueva Alarma</span>
+            <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+              <input id="alarm-input-hour" type="number" min="0" max="23" placeholder="HH" value="09" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-lg font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              <span class="text-zinc-600">:</span>
+              <input id="alarm-input-min" type="number" min="0" max="59" placeholder="MM" value="00" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-lg font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              
+              <select id="alarm-input-type" class="hidden">
+                <option value="sound" selected>Sonora</option>
+                <option value="visual">Visual (Silenciosa)</option>
+                <option value="both">Visual + Sonora</option>
+              </select>
+
+              <button id="btn-add-alarm" type="button" class="px-3.5 py-2 bg-zinc-200 text-black text-xs font-medium rounded-lg hover:bg-white transition-colors">
+                +
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <span class="text-xs uppercase tracking-widest text-zinc-500 block mb-2">Alarmas Programadas</span>
+            <div id="alarms-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- SECTION 1: TIMER SETTINGS (Total Time & Partial Alerts) -->
+        <div id="settings-panel-timer" class="space-y-5 hidden">
+          <div>
+            <div class="flex items-center justify-between mb-2" style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="text-xs uppercase tracking-widest text-zinc-500">Tiempo Total (HH : MM : SS)</span>
+              <div class="flex space-x-1" style="display:flex;gap:0.25rem;">
+                <button type="button" data-preset-min="15" class="preset-timer-btn px-2 py-0.5 text-[11px] bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded text-zinc-400">15m</button>
+                <button type="button" data-preset-min="20" class="preset-timer-btn px-2 py-0.5 text-[11px] bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded text-zinc-400">20m</button>
+                <button type="button" data-preset-min="30" class="preset-timer-btn px-2 py-0.5 text-[11px] bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded text-zinc-400">30m</button>
+                <button type="button" data-preset-min="45" class="preset-timer-btn px-2 py-0.5 text-[11px] bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded text-zinc-400">45m</button>
+              </div>
+            </div>
+            <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+              <input id="timer-in-h" type="number" min="0" max="99" value="00" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-lg font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              <span class="text-zinc-600">:</span>
+              <input id="timer-in-m" type="number" min="0" max="59" value="20" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-lg font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              <span class="text-zinc-600">:</span>
+              <input id="timer-in-s" type="number" min="0" max="59" value="00" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-lg font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              
+              <select id="timer-final-type" class="hidden">
+                <option value="sound" selected>Final: Sonora</option>
+                <option value="visual">Final: Visual</option>
+                <option value="both">Final: Ambas</option>
+              </select>
+            </div>
+            <div class="mt-2.5 flex space-x-2">
+              <button id="btn-apply-timer" type="button" class="flex-1 py-2 bg-zinc-200 text-black text-xs font-medium rounded-lg hover:bg-white transition-colors">
+                Aplicar y Reiniciar Temporizador
+              </button>
+            </div>
+          </div>
+
+          <!-- Partial Alerts (Alertas Parciales) -->
+          <div class="border-t border-zinc-900 pt-4">
+            <span class="text-xs uppercase tracking-widest text-zinc-500 block mb-2">Agregar Alerta Parcial (Tiempo Restante)</span>
+            <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+              <input id="partial-in-m" type="number" min="0" max="999" placeholder="MM" value="05" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-base font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              <span class="text-zinc-600">:</span>
+              <input id="partial-in-s" type="number" min="0" max="59" placeholder="SS" value="00" class="w-16 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-base font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              <select id="partial-in-type" class="hidden">
+                <option value="sound" selected>Sonora (Pulso Suave)</option>
+                <option value="visual">Visual (Destello Ámbar)</option>
+                <option value="both">Visual + Sonora</option>
+              </select>
+              <button id="btn-add-partial" type="button" class="px-3.5 py-2 bg-zinc-800 text-zinc-100 text-xs font-medium rounded-lg hover:bg-zinc-700 transition-colors">
+                +
+              </button>
+            </div>
+
+            <div id="partials-list" class="mt-3 space-y-2 max-h-40 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- SECTION 2: STOPWATCH SETTINGS & CONTROLS -->
+        <div id="settings-panel-stopwatch" class="space-y-5 hidden">
+          <div class="flex items-center justify-between" style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="text-xs uppercase tracking-widest text-zinc-500">Décimas de segundo</span>
+            <button id="btn-toggle-sw-tenths" type="button" class="px-3 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-300">Visible</button>
+          </div>
+          <div class="border-t border-zinc-900 pt-4 flex space-x-2" style="display:flex;gap:0.5rem;">
+            <button id="btn-sw-toggle" type="button" class="flex-1 py-2.5 bg-zinc-200 text-black text-xs font-medium rounded-lg hover:bg-white transition-colors">
+              Iniciar / Pausar
+            </button>
+            <button id="btn-sw-reset" type="button" class="flex-1 py-2.5 bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-light rounded-lg hover:bg-zinc-800 transition-colors">
+              Poner a Cero
+            </button>
+          </div>
+        </div>
+
+        <!-- SECTION 3: WEATHER SETTINGS (Current Location + Units) -->
+        <div id="settings-panel-weather" class="space-y-5 hidden">
+          <div class="flex items-center justify-between" style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="text-xs uppercase tracking-widest text-zinc-500">Temperatura y Viento</span>
+            <div class="flex items-center space-x-2" style="display:flex;gap:0.5rem;">
+              <button id="btn-weather-unit" type="button" class="px-3 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 transition-colors">°C</button>
+              <button id="btn-weather-wind-unit" type="button" class="px-3 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 transition-colors">km/h</button>
+            </div>
+          </div>
+
+          <div class="border-t border-zinc-900 pt-4 flex items-center justify-between" style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <span class="text-xs uppercase tracking-widest text-zinc-500 block">Localización Actual</span>
+              <span id="weather-current-loc-name" class="text-xs text-zinc-300 font-light mt-0.5 block">Detectando ubicación...</span>
+            </div>
+            <button id="btn-weather-gps" type="button" class="px-3 py-1.5 text-xs rounded-lg bg-zinc-200 text-black font-medium hover:bg-white transition-colors">
+              Actualizar GPS
+            </button>
+          </div>
+        </div>
+
+        <!-- SECTION 4: CALENDAR SETTINGS (Month/Year Jump + Week Start) -->
+        <div id="settings-panel-calendar" class="space-y-5 hidden">
+          <div class="flex items-center justify-between" style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="text-xs uppercase tracking-widest text-zinc-500">Inicio de Semana</span>
+            <button id="btn-cal-weekstart" type="button" class="px-3 py-1 text-xs rounded border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 transition-colors">Lunes</button>
+          </div>
+
+          <div class="border-t border-zinc-900 pt-4">
+            <span class="text-xs uppercase tracking-widest text-zinc-500 block mb-2.5">Ir a Mes y Año</span>
+            <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+              <select id="cal-select-month" class="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+                <option value="0">Enero</option>
+                <option value="1">Febrero</option>
+                <option value="2">Marzo</option>
+                <option value="3">Abril</option>
+                <option value="4">Mayo</option>
+                <option value="5">Junio</option>
+                <option value="6">Julio</option>
+                <option value="7">Agosto</option>
+                <option value="8">Septiembre</option>
+                <option value="9">Octubre</option>
+                <option value="10">Noviembre</option>
+                <option value="11">Diciembre</option>
+              </select>
+              <input id="cal-input-year" type="number" min="1900" max="2200" class="w-24 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-center text-xs font-light text-zinc-100 focus:outline-none focus:border-zinc-600">
+              <button id="btn-cal-apply" type="button" class="px-3.5 py-2 bg-zinc-200 text-black text-xs font-medium rounded-lg hover:bg-white transition-colors">
+                Ir
+              </button>
+            </div>
+          </div>
+
+          <div class="border-t border-zinc-900 pt-4">
+            <button id="btn-cal-today" type="button" class="w-full py-2 bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs font-light rounded-lg hover:bg-zinc-800 transition-colors">
+              Volver a Hoy
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer: Minimalist Gesture Reference & Test Alert -->
+      <div class="border-t border-zinc-900 pt-3 mt-4 flex items-center justify-between text-[11px] text-zinc-500 font-light" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #18181b;padding-top:0.75rem;margin-top:0.75rem;">
+        <span>Swipe H: Modo · Swipe V: Mes / Fullscreen · 2x Tap: Reset</span>
+        <div class="flex items-center space-x-2" style="display:flex;gap:0.4rem;">
+          <button id="btn-test-visual" type="button" class="underline hover:text-zinc-300">Test Visual</button>
+          <span>·</span>
+          <button id="btn-test-sound" type="button" class="underline hover:text-zinc-300">Test Sonoro</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const MODE_NAMES = ['Reloj', 'Temporizador', 'Cronómetro', 'Clima', 'Calendario'];
+      const MONTH_NAMES = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+      ];
+      const WEEKDAY_FULL = [
+        'Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'
+      ];
+
+      const nowInit = new Date();
+
+      // --- STATE ---
+      const state = {
+        mode: 0, // 0 = Clock, 1 = Timer, 2 = Stopwatch, 3 = Weather, 4 = Calendar
+        silentVisualMode: false,
+        autoFullscreenOnTap: true,
+        clock: {
+          use24h: true,
+          showSeconds: true,
+          showDate: true,
+          alarms: [
+            { id: 'al-1', hour: 9, minute: 0, type: 'sound', enabled: false, lastTriggeredKey: '' }
+          ]
+        },
+        timer: {
+          totalMs: 20 * 60 * 1000,
+          remainingMs: 20 * 60 * 1000,
+          running: false,
+          endTime: 0,
+          finalAlertType: 'sound',
+          partials: [
+            { id: 'p-1', atRemainingSec: 300, type: 'sound', triggered: false },
+            { id: 'p-2', atRemainingSec: 120, type: 'sound', triggered: false }
+          ]
+        },
+        stopwatch: {
+          elapsedMs: 0,
+          running: false,
+          startTime: 0,
+          showTenths: true
+        },
+        weather: {
+          unit: 'C', // 'C' | 'F'
+          windUnit: 'kmh', // 'kmh' | 'mph'
+          location: {
+            name: 'Ubicación Actual',
+            lat: -34.6037,
+            lon: -58.3816,
+            tempC: null,
+            humidity: null,
+            rainProb: null,
+            windKmh: null,
+            weatherCode: 0,
+            isDay: 1,
+            updatedAt: 0
+          }
+        },
+        calendar: {
+          year: nowInit.getFullYear(),
+          month: nowInit.getMonth(),
+          weekStartsMonday: true
+        },
+        activeAlert: null
+      };
+
+      // Load saved settings from localStorage safely
+      try {
+        const saved = localStorage.getItem('minimal_desk_clock_v2');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed.silentVisualMode === 'boolean') {
+            state.silentVisualMode = parsed.silentVisualMode;
+          }
+          if (typeof parsed.autoFullscreenOnTap === 'boolean') {
+            state.autoFullscreenOnTap = parsed.autoFullscreenOnTap;
+          }
+          if (parsed.clock) {
+            state.clock.use24h = parsed.clock.use24h ?? true;
+            state.clock.showSeconds = parsed.clock.showSeconds ?? true;
+            state.clock.showDate = parsed.clock.showDate ?? true;
+            if (Array.isArray(parsed.clock.alarms)) state.clock.alarms = parsed.clock.alarms;
+          }
+          if (parsed.timer) {
+            state.timer.totalMs = parsed.timer.totalMs || 1200000;
+            state.timer.remainingMs = state.timer.totalMs;
+            state.timer.finalAlertType = parsed.timer.finalAlertType || 'sound';
+            if (Array.isArray(parsed.timer.partials)) {
+              state.timer.partials = parsed.timer.partials.map(p => ({ ...p, triggered: false }));
+            }
+          }
+          if (parsed.stopwatch) {
+            state.stopwatch.showTenths = parsed.stopwatch.showTenths ?? true;
+          }
+          if (parsed.weather) {
+            if (parsed.weather.unit === 'F' || parsed.weather.unit === 'C') {
+              state.weather.unit = parsed.weather.unit;
+            }
+            if (parsed.weather.windUnit === 'mph' || parsed.weather.windUnit === 'kmh') {
+              state.weather.windUnit = parsed.weather.windUnit;
+            }
+            if (parsed.weather.location) {
+              state.weather.location = { ...state.weather.location, ...parsed.weather.location };
+            }
+          }
+          if (parsed.calendar) {
+            if (typeof parsed.calendar.weekStartsMonday === 'boolean') {
+              state.calendar.weekStartsMonday = parsed.calendar.weekStartsMonday;
+            }
+          }
+        }
+      } catch (e) {}
+
+      function saveState() {
+        try {
+          localStorage.setItem('minimal_desk_clock_v2', JSON.stringify({
+            silentVisualMode: state.silentVisualMode,
+            autoFullscreenOnTap: state.autoFullscreenOnTap,
+            clock: state.clock,
+            timer: {
+              totalMs: state.timer.totalMs,
+              finalAlertType: state.timer.finalAlertType,
+              partials: state.timer.partials
+            },
+            stopwatch: {
+              showTenths: state.stopwatch.showTenths
+            },
+            weather: {
+              unit: state.weather.unit,
+              windUnit: state.weather.windUnit,
+              location: state.weather.location
+            },
+            calendar: {
+              weekStartsMonday: state.calendar.weekStartsMonday
+            }
+          }));
+        } catch (e) {}
+      }
+
+      // --- SCREEN WAKE LOCK & KEEP-AWAKE FALLBACK + FULLSCREEN ---
+      let wakeLockSentinel = null;
+      let noSleepVideo = null;
+      let noSleepPlaying = false;
+      const wakelockDot = document.getElementById('wakelock-dot');
+      const wakelockStatus = document.getElementById('wakelock-status');
+      const btnToggleAutoFs = document.getElementById('btn-toggle-auto-fs');
+      const btnFullscreenNow = document.getElementById('btn-fullscreen-now');
+
+      const NO_SLEEP_MP4_BASE64 =
+        'AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAAu1tZGF0AAACrgYF//+q3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE0OCByMjc5NSA2YThhOWI2IC0gSC4yNjQvTVBFRy00 AVCIGNvZGVjIC0gQ29weXJpZ2h0IDIwMDMtMjAxNyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTEgcmVmPTEgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtbT1oZXggbWVfcGF0aD0xNiBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9NiBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0yNSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWcrfT0xCRF9tYXg9MC4wIGNyZl9tYXg9MC4wIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCB2YnZfbWF4cmF0ZT0wIHZidl9idWZzaXplPTAgY3JmX21heD0wLjAgbmFsX2hyZD1ub25lIGZpbGxlcj1ub25lIGlwX3JhdGlvPTEuNDAgYXE9MToxLjAw ';
+
+      function ensureNoSleepVideo() {
+        if (!noSleepVideo) {
+          noSleepVideo = document.createElement('video');
+          noSleepVideo.setAttribute('playsinline', '');
+          noSleepVideo.setAttribute('muted', '');
+          noSleepVideo.setAttribute('loop', '');
+          noSleepVideo.muted = true;
+          noSleepVideo.loop = true;
+          noSleepVideo.style.cssText = 'position:fixed;top:-10px;left:-10px;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1;';
+          try {
+            const c = document.createElement('canvas');
+            c.width = 2;
+            c.height = 2;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, 2, 2);
+            if (c.captureStream) {
+              noSleepVideo.srcObject = c.captureStream(1);
+            } else {
+              noSleepVideo.src = 'data:video/mp4;base64,' + NO_SLEEP_MP4_BASE64.trim();
+            }
+          } catch (e) {
+            noSleepVideo.src = 'data:video/mp4;base64,' + NO_SLEEP_MP4_BASE64.trim();
+          }
+          document.body.appendChild(noSleepVideo);
+        }
+        if (noSleepVideo && noSleepVideo.paused) {
+          const p = noSleepVideo.play();
+          if (p && p.then) {
+            p.then(() => {
+              noSleepPlaying = true;
+              updateWakeLockUI(true);
+            }).catch(() => {});
+          }
+        }
+      }
+
+      async function requestWakeLock() {
+        ensureNoSleepVideo();
+        try {
+          if ('wakeLock' in navigator && !wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            updateWakeLockUI(true);
+            wakeLockSentinel.addEventListener('release', () => {
+              wakeLockSentinel = null;
+              updateWakeLockUI(noSleepPlaying);
+            });
+          } else if (wakeLockSentinel || noSleepPlaying) {
+            updateWakeLockUI(true);
+          }
+        } catch (err) {
+          updateWakeLockUI(noSleepPlaying);
+        }
+      }
+
+      function updateWakeLockUI(isActive) {
+        if (!wakelockDot || !wakelockStatus) return;
+        if (isActive || wakeLockSentinel || noSleepPlaying) {
+          wakelockDot.style.background = '#34d399';
+          wakelockStatus.textContent = wakeLockSentinel ? 'Wake Lock nativo activo' : 'Keep-Awake activo';
+        } else {
+          wakelockDot.style.background = '#fbbf24';
+          wakelockStatus.textContent = 'Keep-Awake: Se activa al tocar';
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          requestWakeLock();
+        }
+      });
+
+      function isFullscreenActive() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+
+      function enterFullscreenIfNeeded(force) {
+        if (!force && !state.autoFullscreenOnTap) return;
+        if (isFullscreenActive()) return;
+        const el = document.documentElement;
+        try {
+          if (el.requestFullscreen) {
+            el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+          } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+          }
+        } catch (e) {}
+      }
+
+      function toggleFullscreenManual() {
+        if (isFullscreenActive()) {
+          try {
+            if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          } catch (e) {}
+        } else {
+          enterFullscreenIfNeeded(true);
+        }
+      }
+
+      requestWakeLock();
+
+      // --- WEB AUDIO SYNTHESIZER ---
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playChime(kind) {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (kind === 'partial') {
+          [528, 660].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.16 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.55);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.16);
+            osc.stop(now + idx * 0.16 + 0.6);
+          });
+        } else {
+          [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.09 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.9);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.09);
+            osc.stop(now + idx * 0.09 + 0.95);
+          });
+        }
+      }
+
+      // --- ALERT DISPATCHER ---
+      function stopActiveAlert() {
+        if (state.activeAlert) {
+          if (state.activeAlert.timeoutId) clearTimeout(state.activeAlert.timeoutId);
+          if (state.activeAlert.soundIntervalId) clearInterval(state.activeAlert.soundIntervalId);
+          state.activeAlert = null;
+        }
+        document.body.classList.remove('alert-partial-visual', 'alert-final-visual');
+      }
+
+      function triggerAlert(kind, alertType) {
+        stopActiveAlert();
+
+        const effectiveType = alertType === 'force-visual' ? 'visual' : (
+          alertType === 'force-sound' ? 'sound' : (state.silentVisualMode ? 'visual' : 'sound')
+        );
+        const isVisual = effectiveType === 'visual' || effectiveType === 'both';
+        const isSound = effectiveType === 'sound' || effectiveType === 'both';
+        const durationMs = kind === 'partial' ? 5500 : 12000;
+
+        if (isVisual) {
+          if (kind === 'partial') {
+            document.body.classList.add('alert-partial-visual');
+          } else {
+            document.body.classList.add('alert-final-visual');
+          }
+        }
+
+        let soundIntervalId = null;
+        if (isSound) {
+          playChime(kind);
+          if (kind !== 'partial') {
+            soundIntervalId = setInterval(() => {
+              playChime('final');
+            }, 1600);
+          }
+        }
+
+        const timeoutId = setTimeout(() => {
+          stopActiveAlert();
+        }, durationMs);
+
+        state.activeAlert = { kind, type: alertType, timeoutId, soundIntervalId };
+      }
+
+      // --- DOM ELEMENTS ---
+      const sliderTrack = document.getElementById('slider-track');
+      const clockHmEls = document.querySelectorAll('.clock-hm-text');
+      const clockSEls = document.querySelectorAll('.clock-s-text');
+      const clockDateEls = document.querySelectorAll('.clock-date-text');
+      const timerMainEl = document.getElementById('timer-main');
+      const swMainEl = document.getElementById('sw-main');
+      const swMsEl = document.getElementById('sw-ms');
+
+      const btnSettings = document.getElementById('btn-settings');
+      const settingsModal = document.getElementById('settings-modal');
+      const btnCloseSettings = document.getElementById('btn-close-settings');
+      const settingsActiveModeTitle = document.getElementById('settings-active-mode-title');
+
+      const panelClock = document.getElementById('settings-panel-clock');
+      const panelTimer = document.getElementById('settings-panel-timer');
+      const panelStopwatch = document.getElementById('settings-panel-stopwatch');
+      const panelWeather = document.getElementById('settings-panel-weather');
+      const panelCalendar = document.getElementById('settings-panel-calendar');
+
+      // --- INFINITE CAROUSEL NAVIGATION ---
+      // Track slots: 0 (Clone Cal), 1 (Clock), 2 (Timer), 3 (Stopwatch), 4 (Weather), 5 (Calendar), 6 (Clone Clock)
+      let wrapJumpTimeout = null;
+      let isJumpingSilently = false;
+
+      function jumpToPhysicalSlide(physicalIndex) {
+        const w = sliderTrack.clientWidth || window.innerWidth;
+        isJumpingSilently = true;
+        sliderTrack.style.scrollBehavior = 'auto';
+        sliderTrack.scrollLeft = physicalIndex * w;
+        requestAnimationFrame(() => {
+          sliderTrack.style.scrollBehavior = 'smooth';
+          isJumpingSilently = false;
+        });
+      }
+
+      function setMode(targetMode, smooth = true) {
+        if (wrapJumpTimeout) {
+          clearTimeout(wrapJumpTimeout);
+          wrapJumpTimeout = null;
+        }
+        sliderTrack.classList.remove('dragging');
+        const w = sliderTrack.clientWidth || window.innerWidth;
+
+        // Infinite wrap forward from Calendar (4) -> Clock (0)
+        if (targetMode === 5 || (state.mode === 4 && targetMode === 0 && smooth)) {
+          state.mode = 0;
+          updateContextualSettingsPanel();
+          sliderTrack.scrollTo({ left: 6 * w, behavior: smooth ? 'smooth' : 'auto' });
+          wrapJumpTimeout = setTimeout(() => jumpToPhysicalSlide(1), smooth ? 340 : 0);
+          return;
+        }
+
+        // Infinite wrap backward from Clock (0) -> Calendar (4)
+        if (targetMode === -1 || (state.mode === 0 && targetMode === 4 && smooth)) {
+          state.mode = 4;
+          updateContextualSettingsPanel();
+          sliderTrack.scrollTo({ left: 0 * w, behavior: smooth ? 'smooth' : 'auto' });
+          wrapJumpTimeout = setTimeout(() => jumpToPhysicalSlide(5), smooth ? 340 : 0);
+          return;
+        }
+
+        const logical = ((targetMode % 5) + 5) % 5;
+        state.mode = logical;
+        const physicalIndex = logical + 1;
+        try {
+          sliderTrack.scrollTo({
+            left: physicalIndex * w,
+            behavior: smooth ? 'smooth' : 'auto'
+          });
+        } catch (err) {
+          sliderTrack.scrollLeft = physicalIndex * w;
+        }
+        updateContextualSettingsPanel();
+      }
+
+      // Sync state.mode and handle seamless boundary wrap whenever native scroll settles
+      let scrollSyncTimer = null;
+      sliderTrack.addEventListener('scroll', () => {
+        if (isJumpingSilently) return;
+        if (scrollSyncTimer) clearTimeout(scrollSyncTimer);
+        scrollSyncTimer = setTimeout(() => {
+          const w = sliderTrack.clientWidth || window.innerWidth;
+          if (w <= 0) return;
+          const physicalIndex = Math.max(0, Math.min(6, Math.round(sliderTrack.scrollLeft / w)));
+          if (physicalIndex === 0) {
+            state.mode = 4;
+            jumpToPhysicalSlide(5);
+            updateContextualSettingsPanel();
+          } else if (physicalIndex === 6) {
+            state.mode = 0;
+            jumpToPhysicalSlide(1);
+            updateContextualSettingsPanel();
+          } else {
+            const detectedLogical = physicalIndex - 1;
+            if (detectedLogical !== state.mode) {
+              state.mode = detectedLogical;
+              updateContextualSettingsPanel();
+            }
+          }
+        }, 70);
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        jumpToPhysicalSlide(state.mode + 1);
+      });
+
+      function updateContextualSettingsPanel() {
+        if (settingsActiveModeTitle) {
+          settingsActiveModeTitle.textContent = `Configuración · ${MODE_NAMES[state.mode] || 'Reloj'}`;
+        }
+        panelClock.classList.toggle('hidden', state.mode !== 0);
+        panelTimer.classList.toggle('hidden', state.mode !== 1);
+        panelStopwatch.classList.toggle('hidden', state.mode !== 2);
+        panelWeather.classList.toggle('hidden', state.mode !== 3);
+        panelCalendar.classList.toggle('hidden', state.mode !== 4);
+      }
+
+      // --- FORMATTING HELPERS ---
+      function pad2(n) {
+        return String(Math.floor(Math.max(0, n))).padStart(2, '0');
+      }
+
+      function formatDuration(ms) {
+        const totalSec = Math.ceil(Math.max(0, ms) / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        if (h > 0) {
+          return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+        }
+        return `${pad2(m)}:${pad2(s)}`;
+      }
+
+      function formatStopwatch(ms) {
+        const totalSec = Math.floor(Math.max(0, ms) / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const tenths = Math.floor((Math.max(0, ms) % 1000) / 100);
+        const main = h > 0 ? `${pad2(h)}:${pad2(m)}:${pad2(s)}` : `${pad2(m)}:${pad2(s)}`;
+        return { main, tenths: `.${tenths}` };
+      }
+
+      // --- TIMER CONTROLS ---
+      function startPauseTimer() {
+        ensureAudio();
+        requestWakeLock();
+        if (state.activeAlert) {
+          stopActiveAlert();
+          return;
+        }
+        if (state.timer.running) {
+          state.timer.remainingMs = Math.max(0, state.timer.endTime - performance.now());
+          state.timer.running = false;
+        } else {
+          if (state.timer.remainingMs <= 0) {
+            resetTimer();
+          }
+          state.timer.endTime = performance.now() + state.timer.remainingMs;
+          state.timer.running = true;
+        }
+        renderTimerDisplay();
+      }
+
+      function resetTimer() {
+        stopActiveAlert();
+        state.timer.running = false;
+        state.timer.remainingMs = state.timer.totalMs;
+        state.timer.partials.forEach(p => {
+          p.triggered = false;
+        });
+        renderTimerDisplay();
+      }
+
+      // --- STOPWATCH CONTROLS ---
+      function startPauseStopwatch() {
+        ensureAudio();
+        requestWakeLock();
+        if (state.activeAlert) {
+          stopActiveAlert();
+          return;
+        }
+        if (state.stopwatch.running) {
+          state.stopwatch.elapsedMs = performance.now() - state.stopwatch.startTime;
+          state.stopwatch.running = false;
+        } else {
+          state.stopwatch.startTime = performance.now() - state.stopwatch.elapsedMs;
+          state.stopwatch.running = true;
+        }
+        renderStopwatchDisplay();
+      }
+
+      function resetStopwatch() {
+        state.stopwatch.running = false;
+        state.stopwatch.elapsedMs = 0;
+        renderStopwatchDisplay();
+      }
+
+      // --- DISPLAY RENDERING ---
+      let lastRenderedDateKey = '';
+
+      function renderClockDisplay() {
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = now.getMinutes();
+        const seconds = now.getSeconds();
+
+        if (!state.clock.use24h) {
+          hours = hours % 12 || 12;
+        }
+
+        const hmStr = `${pad2(hours)}:${pad2(minutes)}`;
+        const sStr = pad2(seconds);
+
+        clockHmEls.forEach(el => {
+          if (el.textContent !== hmStr) el.textContent = hmStr;
+        });
+        clockSEls.forEach(el => {
+          if (el.textContent !== sStr) el.textContent = sStr;
+          el.style.display = state.clock.showSeconds ? 'inline' : 'none';
+        });
+
+        const dateKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${state.clock.showDate}`;
+        if (dateKey !== lastRenderedDateKey) {
+          lastRenderedDateKey = dateKey;
+          const weekdayStr = WEEKDAY_FULL[now.getDay()];
+          const monthStr = MONTH_NAMES[now.getMonth()];
+          const dateLabelStr = `${weekdayStr}, ${now.getDate()} de ${monthStr}`;
+          clockDateEls.forEach(el => {
+            el.textContent = dateLabelStr;
+            el.style.display = state.clock.showDate ? 'block' : 'none';
+          });
+          renderCalendarDisplay();
+        }
+
+        const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${minutes}`;
+        if (seconds === 0) {
+          state.clock.alarms.forEach(alarm => {
+            if (alarm.enabled && alarm.hour === now.getHours() && alarm.minute === minutes && alarm.lastTriggeredKey !== key) {
+              alarm.lastTriggeredKey = key;
+              triggerAlert('alarm', alarm.type);
+            }
+          });
+        }
+      }
+
+      function renderTimerDisplay() {
+        if (state.timer.running) {
+          const now = performance.now();
+          const prevSec = Math.ceil(state.timer.remainingMs / 1000);
+          state.timer.remainingMs = Math.max(0, state.timer.endTime - now);
+          const currSec = Math.ceil(state.timer.remainingMs / 1000);
+
+          state.timer.partials.forEach(partial => {
+            if (!partial.triggered && partial.atRemainingSec > 0 && partial.atRemainingSec < Math.ceil(state.timer.totalMs / 1000)) {
+              if (currSec <= partial.atRemainingSec && prevSec >= partial.atRemainingSec) {
+                partial.triggered = true;
+                triggerAlert('partial', partial.type);
+              }
+            }
+          });
+
+          if (state.timer.remainingMs <= 0) {
+            state.timer.remainingMs = 0;
+            state.timer.running = false;
+            triggerAlert('final', state.timer.finalAlertType);
+          }
+        }
+
+        timerMainEl.textContent = formatDuration(state.timer.remainingMs);
+        timerMainEl.classList.toggle('paused-breathing', !state.timer.running && state.timer.remainingMs < state.timer.totalMs && state.timer.remainingMs > 0);
+      }
+
+      function renderStopwatchDisplay() {
+        if (state.stopwatch.running) {
+          state.stopwatch.elapsedMs = performance.now() - state.stopwatch.startTime;
+        }
+        const formatted = formatStopwatch(state.stopwatch.elapsedMs);
+        swMainEl.textContent = formatted.main;
+        swMsEl.textContent = formatted.tenths;
+        swMsEl.style.display = state.stopwatch.showTenths ? 'inline' : 'none';
+        swMainEl.classList.toggle('paused-breathing', !state.stopwatch.running && state.stopwatch.elapsedMs > 0);
+      }
+
+      function tick() {
+        renderClockDisplay();
+        if (state.timer.running) renderTimerDisplay();
+        if (state.stopwatch.running) renderStopwatchDisplay();
+        requestAnimationFrame(tick);
+      }
+
+      // --- CALENDAR ENGINE (GESTURAL MONTH NAVIGATION + TOP-ALIGNED RENDER) ---
+      function changeCalendarMonth(delta) {
+        let m = state.calendar.month + delta;
+        let y = state.calendar.year;
+        while (m > 11) {
+          m -= 12;
+          y += 1;
+        }
+        while (m < 0) {
+          m += 12;
+          y -= 1;
+        }
+        state.calendar.month = m;
+        state.calendar.year = y;
+        renderCalendarDisplay();
+      }
+
+      function resetCalendarToToday() {
+        const today = new Date();
+        state.calendar.year = today.getFullYear();
+        state.calendar.month = today.getMonth();
+        renderCalendarDisplay();
+      }
+
+      function renderCalendarDisplay() {
+        const mounts = document.querySelectorAll('.calendar-mount');
+        if (!mounts.length) return;
+
+        const year = state.calendar.year;
+        const month = state.calendar.month;
+        const startsMon = state.calendar.weekStartsMonday;
+
+        const today = new Date();
+        const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+        const todayDate = today.getDate();
+
+        const firstDayOfMonth = new Date(year, month, 1).getDay(); // 0=Sun..6=Sat
+        const offset = startsMon ? (firstDayOfMonth + 6) % 7 : firstDayOfMonth;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        const weekdayLabels = startsMon
+          ? ['LU', 'MA', 'MI', 'JU', 'VI', 'SÁ', 'DO']
+          : ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SÁ'];
+
+        let weekdaysHtml = '';
+        weekdayLabels.forEach(lbl => {
+          weekdaysHtml += `<div class="cal-weekday">${lbl}</div>`;
+        });
+
+        let cellsHtml = '';
+        for (let i = 0; i < offset; i++) {
+          cellsHtml += `<div class="cal-cell"></div>`;
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          const colIdx = (offset + d - 1) % 7;
+          const isWeekend = startsMon ? (colIdx === 5 || colIdx === 6) : (colIdx === 0 || colIdx === 6);
+          const isToday = isCurrentMonth && d === todayDate;
+          const classes = ['cal-day-num'];
+          if (isToday) classes.push('is-today');
+          if (isWeekend) classes.push('is-weekend');
+          cellsHtml += `<div class="cal-cell"><span class="${classes.join(' ')}">${d}</span></div>`;
+        }
+
+        const fullHtml = `
+          <div class="cal-header">
+            <span class="cal-month-title">${MONTH_NAMES[month]}</span>
+            <span class="cal-year-title">${year}</span>
+          </div>
+          <div class="cal-weekdays">${weekdaysHtml}</div>
+          <div class="cal-grid">${cellsHtml}</div>
+        `;
+
+        mounts.forEach(m => {
+          m.innerHTML = fullHtml;
+        });
+      }
+
+      // --- UNIVERSAL SWIPE, DRAG, WHEEL & TAP ENGINE ---
+      let startX = 0;
+      let startY = 0;
+      let currentX = 0;
+      let currentY = 0;
+      let startScrollLeft = 0;
+      let startTime = 0;
+      let isMouseDown = false;
+      let isTouchActive = false;
+      let lastTapTime = 0;
+      let singleTapTimeout = null;
+      let lastTouchTime = 0;
+
+      function isModalOpen() {
+        return settingsModal && !settingsModal.classList.contains('hidden');
+      }
+
+      function handleTapAction() {
+        ensureAudio();
+        requestWakeLock();
+
+        if (state.activeAlert) {
+          stopActiveAlert();
+          return;
+        }
+
+        const now = performance.now();
+        if (now - lastTapTime < 300) {
+          if (singleTapTimeout) {
+            clearTimeout(singleTapTimeout);
+            singleTapTimeout = null;
+          }
+          if (state.mode === 0 || state.mode === 3) toggleFullscreenManual();
+          if (state.mode === 1) resetTimer();
+          if (state.mode === 2) resetStopwatch();
+          if (state.mode === 4) resetCalendarToToday();
+          lastTapTime = 0;
+        } else {
+          lastTapTime = now;
+          singleTapTimeout = setTimeout(() => {
+            if (state.mode === 1) startPauseTimer();
+            if (state.mode === 2) startPauseStopwatch();
+            singleTapTimeout = null;
+          }, 260);
+        }
+      }
+
+      function handleVerticalGesture(dy) {
+        if (state.mode === 4) {
+          // On Calendar: swipe up = next month, swipe down = previous month
+          changeCalendarMonth(dy < 0 ? 1 : -1);
+          return;
+        }
+        if (dy < 0 && !isFullscreenActive()) {
+          enterFullscreenIfNeeded(true);
+        } else if (dy > 0 && isFullscreenActive()) {
+          toggleFullscreenManual();
+        } else {
+          toggleFullscreenManual();
+        }
+      }
+
+      sliderTrack.addEventListener('touchstart', (e) => {
+        if (isModalOpen() || e.touches.length !== 1) return;
+        isTouchActive = true;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        currentX = startX;
+        currentY = startY;
+        startTime = performance.now();
+        requestWakeLock();
+      }, { passive: true });
+
+      sliderTrack.addEventListener('touchmove', (e) => {
+        if (!isTouchActive || e.touches.length !== 1) return;
+        currentX = e.touches[0].clientX;
+        currentY = e.touches[0].clientY;
+      }, { passive: true });
+
+      sliderTrack.addEventListener('touchend', (e) => {
+        if (!isTouchActive) return;
+        isTouchActive = false;
+        lastTouchTime = performance.now();
+
+        if (e.changedTouches && e.changedTouches.length > 0) {
+          currentX = e.changedTouches[0].clientX;
+          currentY = e.changedTouches[0].clientY;
+        }
+
+        const dx = currentX - startX;
+        const dy = currentY - startY;
+        const dt = performance.now() - startTime;
+
+        if (Math.abs(dx) < 20 && Math.abs(dy) < 20 && dt < 450) {
+          handleTapAction();
+          return;
+        }
+
+        if (Math.abs(dy) > 45 && Math.abs(dy) > Math.abs(dx) * 1.25 && dt < 650) {
+          handleVerticalGesture(dy);
+          return;
+        }
+
+        if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 0.8) {
+          if (dx < 0) {
+            setMode(state.mode === 4 ? 5 : state.mode + 1, true);
+          } else if (dx > 0) {
+            setMode(state.mode === 0 ? -1 : state.mode - 1, true);
+          }
+        }
+      }, { passive: true });
+
+      sliderTrack.addEventListener('mousedown', (e) => {
+        if (isModalOpen() || e.button !== 0) return;
+        if (performance.now() - lastTouchTime < 500) return;
+        isMouseDown = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        currentX = startX;
+        currentY = startY;
+        startScrollLeft = sliderTrack.scrollLeft;
+        startTime = performance.now();
+        sliderTrack.classList.add('dragging');
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isMouseDown) return;
+        currentX = e.clientX;
+        currentY = e.clientY;
+        const dx = currentX - startX;
+        sliderTrack.scrollLeft = startScrollLeft - dx;
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!isMouseDown) return;
+        isMouseDown = false;
+        sliderTrack.classList.remove('dragging');
+
+        const dx = currentX - startX;
+        const dy = currentY - startY;
+        const dt = performance.now() - startTime;
+
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 450) {
+          handleTapAction();
+          return;
+        }
+
+        if (Math.abs(dy) > 45 && Math.abs(dy) > Math.abs(dx) * 1.25 && dt < 650) {
+          handleVerticalGesture(dy);
+          setMode(state.mode, true);
+          return;
+        }
+
+        const threshold = Math.min(50, sliderTrack.clientWidth * 0.12);
+        if (Math.abs(dx) > threshold) {
+          if (dx < 0) {
+            setMode(state.mode === 4 ? 5 : state.mode + 1, true);
+          } else if (dx > 0) {
+            setMode(state.mode === 0 ? -1 : state.mode - 1, true);
+          }
+        } else {
+          setMode(state.mode, true);
+        }
+      });
+
+      let wheelCooldown = false;
+      sliderTrack.addEventListener('wheel', (e) => {
+        if (isModalOpen() || wheelCooldown) return;
+        if (state.mode === 4 && Math.abs(e.deltaY) > Math.abs(e.deltaX) && Math.abs(e.deltaY) > 25) {
+          wheelCooldown = true;
+          changeCalendarMonth(e.deltaY > 0 ? 1 : -1);
+          setTimeout(() => { wheelCooldown = false; }, 320);
+          return;
+        }
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (Math.abs(delta) > 25) {
+          wheelCooldown = true;
+          if (delta > 0) {
+            setMode(state.mode === 4 ? 5 : state.mode + 1, true);
+          } else if (delta < 0) {
+            setMode(state.mode === 0 ? -1 : state.mode - 1, true);
+          }
+          setTimeout(() => { wheelCooldown = false; }, 420);
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (!settingsModal.classList.contains('hidden')) {
+          if (e.key === 'Escape') closeSettings();
+          return;
+        }
+        if (e.key === 'ArrowRight') setMode(state.mode === 4 ? 5 : state.mode + 1, true);
+        if (e.key === 'ArrowLeft') setMode(state.mode === 0 ? -1 : state.mode - 1, true);
+        if (state.mode === 4 && e.key === 'ArrowDown') changeCalendarMonth(1);
+        if (state.mode === 4 && e.key === 'ArrowUp') changeCalendarMonth(-1);
+        if (e.key === 'f' || e.key === 'F') toggleFullscreenManual();
+        if (e.key === ' ') {
+          e.preventDefault();
+          if (state.activeAlert) {
+            stopActiveAlert();
+          } else if (state.mode === 1) {
+            startPauseTimer();
+          } else if (state.mode === 2) {
+            startPauseStopwatch();
+          }
+        }
+        if (e.key === 'r' || e.key === 'R') {
+          if (state.mode === 1) resetTimer();
+          if (state.mode === 2) resetStopwatch();
+          if (state.mode === 4) resetCalendarToToday();
+        }
+      });
+
+      // --- CONTEXTUAL SETTINGS MODAL LOGIC ---
+      function openSettings() {
+        ensureAudio();
+        requestWakeLock();
+        stopActiveAlert();
+        syncSettingsInputs();
+        updateContextualSettingsPanel();
+        settingsModal.classList.remove('hidden');
+        settingsModal.classList.add('flex');
+        settingsModal.style.display = 'flex';
+      }
+
+      function closeSettings() {
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+        settingsModal.style.display = 'none';
+      }
+
+      btnSettings.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSettings();
+      });
+
+      btnCloseSettings.addEventListener('click', closeSettings);
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeSettings();
+      });
+
+      btnToggleAutoFs.addEventListener('click', () => {
+        state.autoFullscreenOnTap = !state.autoFullscreenOnTap;
+        saveState();
+        syncSettingsInputs();
+      });
+
+      btnFullscreenNow.addEventListener('click', () => {
+        toggleFullscreenManual();
+      });
+
+      // --- CLOCK SETTINGS BINDINGS ---
+      const btnToggle24h = document.getElementById('btn-toggle-24h');
+      const btnToggleSeconds = document.getElementById('btn-toggle-seconds');
+      const btnToggleDate = document.getElementById('btn-toggle-date');
+      const alarmInHour = document.getElementById('alarm-input-hour');
+      const alarmInMin = document.getElementById('alarm-input-min');
+      const alarmInType = document.getElementById('alarm-input-type');
+      const btnAddAlarm = document.getElementById('btn-add-alarm');
+      const alarmsListEl = document.getElementById('alarms-list');
+
+      function renderAlarmsList() {
+        alarmsListEl.innerHTML = '';
+        if (state.clock.alarms.length === 0) {
+          alarmsListEl.innerHTML = '<div class="text-xs text-zinc-600 py-2">Sin alarmas activas</div>';
+          return;
+        }
+
+        state.clock.alarms.forEach(alarm => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between bg-zinc-900/70 border border-zinc-800/80 rounded-lg px-3 py-2';
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:#18181b;border:1px solid #27272a;border-radius:0.5rem;padding:0.5rem 0.75rem;';
+
+          const badgeLabel = state.silentVisualMode ? 'Visual (Silenciada)' : 'Sonora';
+
+          row.innerHTML = `
+            <div class="flex items-center space-x-3" style="display:flex;align-items:center;gap:0.75rem;">
+              <span class="text-base font-light text-zinc-100 tabular-nums">${pad2(alarm.hour)}:${pad2(alarm.minute)}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">${badgeLabel}</span>
+            </div>
+            <div class="flex items-center space-x-2" style="display:flex;align-items:center;gap:0.5rem;">
+              <button type="button" data-alarm-toggle="${alarm.id}" class="px-2.5 py-1 text-[11px] rounded transition-colors ${alarm.enabled ? 'bg-zinc-200 text-black font-medium' : 'bg-zinc-800 text-zinc-500'}">
+                ${alarm.enabled ? 'ON' : 'OFF'}
+              </button>
+              <button type="button" data-alarm-del="${alarm.id}" class="text-zinc-500 hover:text-zinc-200 px-1.5 py-1 text-xs" aria-label="Eliminar">✕</button>
+            </div>
+          `;
+          alarmsListEl.appendChild(row);
+        });
+
+        alarmsListEl.querySelectorAll('[data-alarm-toggle]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-alarm-toggle');
+            const target = state.clock.alarms.find(a => a.id === id);
+            if (target) {
+              target.enabled = !target.enabled;
+              saveState();
+              renderAlarmsList();
+            }
+          });
+        });
+
+        alarmsListEl.querySelectorAll('[data-alarm-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-alarm-del');
+            state.clock.alarms = state.clock.alarms.filter(a => a.id !== id);
+            saveState();
+            renderAlarmsList();
+          });
+        });
+      }
+
+      btnToggle24h.addEventListener('click', () => {
+        state.clock.use24h = !state.clock.use24h;
+        saveState();
+        syncSettingsInputs();
+        renderClockDisplay();
+      });
+
+      btnToggleSeconds.addEventListener('click', () => {
+        state.clock.showSeconds = !state.clock.showSeconds;
+        saveState();
+        syncSettingsInputs();
+        renderClockDisplay();
+      });
+
+      btnToggleDate.addEventListener('click', () => {
+        state.clock.showDate = !state.clock.showDate;
+        lastRenderedDateKey = '';
+        saveState();
+        syncSettingsInputs();
+        renderClockDisplay();
+      });
+
+      btnAddAlarm.addEventListener('click', () => {
+        const h = Math.max(0, Math.min(23, parseInt(alarmInHour.value, 10) || 0));
+        const m = Math.max(0, Math.min(59, parseInt(alarmInMin.value, 10) || 0));
+        const type = alarmInType.value;
+        state.clock.alarms.push({
+          id: 'al-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          hour: h,
+          minute: m,
+          type,
+          enabled: true,
+          lastTriggeredKey: ''
+        });
+        saveState();
+        renderAlarmsList();
+      });
+
+      // --- TIMER SETTINGS BINDINGS ---
+      const timerInH = document.getElementById('timer-in-h');
+      const timerInM = document.getElementById('timer-in-m');
+      const timerInS = document.getElementById('timer-in-s');
+      const timerFinalType = document.getElementById('timer-final-type');
+      const btnApplyTimer = document.getElementById('btn-apply-timer');
+      const presetBtns = document.querySelectorAll('.preset-timer-btn');
+
+      const partialInM = document.getElementById('partial-in-m');
+      const partialInS = document.getElementById('partial-in-s');
+      const partialInType = document.getElementById('partial-in-type');
+      const btnAddPartial = document.getElementById('btn-add-partial');
+      const partialsListEl = document.getElementById('partials-list');
+
+      function applyTimerInputs() {
+        const h = Math.max(0, Math.min(99, parseInt(timerInH.value, 10) || 0));
+        const m = Math.max(0, Math.min(59, parseInt(timerInM.value, 10) || 0));
+        const s = Math.max(0, Math.min(59, parseInt(timerInS.value, 10) || 0));
+        const totalMs = Math.max(1000, ((h * 3600) + (m * 60) + s) * 1000);
+        state.timer.totalMs = totalMs;
+        state.timer.finalAlertType = timerFinalType.value;
+        resetTimer();
+        saveState();
+      }
+
+      btnApplyTimer.addEventListener('click', () => {
+        applyTimerInputs();
+        closeSettings();
+      });
+
+      timerFinalType.addEventListener('change', () => {
+        state.timer.finalAlertType = timerFinalType.value;
+        saveState();
+      });
+
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mins = parseInt(btn.getAttribute('data-preset-min'), 10) || 20;
+          timerInH.value = '00';
+          timerInM.value = pad2(mins);
+          timerInS.value = '00';
+          applyTimerInputs();
+        });
+      });
+
+      function renderPartialsList() {
+        partialsListEl.innerHTML = '';
+        if (state.timer.partials.length === 0) {
+          partialsListEl.innerHTML = '<div class="text-xs text-zinc-600 py-2">Sin alertas parciales</div>';
+          return;
+        }
+
+        const sorted = [...state.timer.partials].sort((a, b) => b.atRemainingSec - a.atRemainingSec);
+
+        sorted.forEach(p => {
+          const m = Math.floor(p.atRemainingSec / 60);
+          const s = p.atRemainingSec % 60;
+          const badge = state.silentVisualMode ? 'Visual (Destello)' : 'Sonora';
+
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between bg-zinc-900/70 border border-zinc-800/80 rounded-lg px-3 py-2';
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:#18181b;border:1px solid #27272a;border-radius:0.5rem;padding:0.5rem 0.75rem;';
+          row.innerHTML = `
+            <div class="flex items-center space-x-3" style="display:flex;align-items:center;gap:0.75rem;">
+              <span class="text-sm font-light text-zinc-100 tabular-nums">-${pad2(m)}:${pad2(s)}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">${badge}</span>
+            </div>
+            <button type="button" data-partial-del="${p.id}" class="text-zinc-500 hover:text-zinc-200 px-1.5 py-1 text-xs" aria-label="Eliminar">✕</button>
+          `;
+          partialsListEl.appendChild(row);
+        });
+
+        partialsListEl.querySelectorAll('[data-partial-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-partial-del');
+            state.timer.partials = state.timer.partials.filter(item => item.id !== id);
+            saveState();
+            renderPartialsList();
+          });
+        });
+      }
+
+      btnAddPartial.addEventListener('click', () => {
+        const m = Math.max(0, parseInt(partialInM.value, 10) || 0);
+        const s = Math.max(0, Math.min(59, parseInt(partialInS.value, 10) || 0));
+        const totalSec = m * 60 + s;
+        if (totalSec <= 0) return;
+
+        state.timer.partials.push({
+          id: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          atRemainingSec: totalSec,
+          type: partialInType.value,
+          triggered: false
+        });
+        saveState();
+        renderPartialsList();
+      });
+
+      // --- STOPWATCH SETTINGS BINDINGS ---
+      const btnToggleSwTenths = document.getElementById('btn-toggle-sw-tenths');
+      const btnSwToggle = document.getElementById('btn-sw-toggle');
+      const btnSwReset = document.getElementById('btn-sw-reset');
+
+      btnToggleSwTenths.addEventListener('click', () => {
+        state.stopwatch.showTenths = !state.stopwatch.showTenths;
+        saveState();
+        syncSettingsInputs();
+        renderStopwatchDisplay();
+      });
+
+      btnSwToggle.addEventListener('click', () => {
+        startPauseStopwatch();
+        closeSettings();
+      });
+
+      btnSwReset.addEventListener('click', () => {
+        resetStopwatch();
+        closeSettings();
+      });
+
+      // --- CALENDAR SETTINGS BINDINGS ---
+      const btnCalWeekstart = document.getElementById('btn-cal-weekstart');
+      const calSelectMonth = document.getElementById('cal-select-month');
+      const calInputYear = document.getElementById('cal-input-year');
+      const btnCalApply = document.getElementById('btn-cal-apply');
+      const btnCalToday = document.getElementById('btn-cal-today');
+
+      btnCalWeekstart.addEventListener('click', () => {
+        state.calendar.weekStartsMonday = !state.calendar.weekStartsMonday;
+        saveState();
+        syncSettingsInputs();
+        renderCalendarDisplay();
+      });
+
+      btnCalApply.addEventListener('click', () => {
+        const m = Math.max(0, Math.min(11, parseInt(calSelectMonth.value, 10) || 0));
+        const y = Math.max(1900, Math.min(2200, parseInt(calInputYear.value, 10) || new Date().getFullYear()));
+        state.calendar.month = m;
+        state.calendar.year = y;
+        renderCalendarDisplay();
+        closeSettings();
+      });
+
+      btnCalToday.addEventListener('click', () => {
+        resetCalendarToToday();
+        syncSettingsInputs();
+        closeSettings();
+      });
+
+      // --- MASTER SILENT BUTTON & TEST ALERT BUTTONS ---
+      const btnMasterSilent = document.getElementById('btn-master-silent');
+      const masterSilentIcon = document.getElementById('master-silent-icon');
+      const masterSilentTitle = document.getElementById('master-silent-title');
+      const masterSilentSub = document.getElementById('master-silent-sub');
+      const masterSilentBadge = document.getElementById('master-silent-badge');
+
+      btnMasterSilent.addEventListener('click', () => {
+        state.silentVisualMode = !state.silentVisualMode;
+        if (state.activeAlert) {
+          stopActiveAlert();
+        }
+        saveState();
+        syncSettingsInputs();
+      });
+
+      document.getElementById('btn-test-visual').addEventListener('click', () => {
+        closeSettings();
+        triggerAlert('partial', 'force-visual');
+      });
+
+      document.getElementById('btn-test-sound').addEventListener('click', () => {
+        triggerAlert('partial', 'force-sound');
+      });
+
+      function syncSettingsInputs() {
+        btnToggle24h.textContent = state.clock.use24h ? '24h' : '12h';
+        btnToggleSeconds.textContent = state.clock.showSeconds ? 'Seg: ON' : 'Seg: OFF';
+        btnToggleDate.textContent = state.clock.showDate ? 'Fecha: ON' : 'Fecha: OFF';
+        btnToggleAutoFs.textContent = state.autoFullscreenOnTap ? 'Auto-Full: ON' : 'Auto-Full: OFF';
+
+        if (state.silentVisualMode) {
+          masterSilentIcon.textContent = '🔕';
+          masterSilentTitle.textContent = 'Alertas Silenciadas (Modo Visual)';
+          masterSilentSub.textContent = 'Todas las alarmas y alertas destellan en pantalla sin sonido';
+          masterSilentBadge.textContent = 'VISUALES';
+          masterSilentBadge.className = 'px-2.5 py-1 text-[11px] rounded-md bg-amber-400 text-black font-medium';
+        } else {
+          masterSilentIcon.textContent = '🔔';
+          masterSilentTitle.textContent = 'Alertas Sonoras Activas';
+          masterSilentSub.textContent = 'Tocá para silenciar y transformar todas en visuales';
+          masterSilentBadge.textContent = 'SONORAS';
+          masterSilentBadge.className = 'px-2.5 py-1 text-[11px] rounded-md bg-zinc-200 text-black font-medium';
+        }
+
+        const totalSec = Math.round(state.timer.totalMs / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        timerInH.value = pad2(h);
+        timerInM.value = pad2(m);
+        timerInS.value = pad2(s);
+        timerFinalType.value = state.timer.finalAlertType;
+
+        btnToggleSwTenths.textContent = state.stopwatch.showTenths ? 'Visible' : 'Oculto';
+
+        btnCalWeekstart.textContent = state.calendar.weekStartsMonday ? 'Lunes' : 'Domingo';
+        calSelectMonth.value = String(state.calendar.month);
+        calInputYear.value = String(state.calendar.year);
+
+        renderAlarmsList();
+        renderPartialsList();
+        renderWeatherSettings();
+      }
+
+      // --- WEATHER ENGINE (CURRENT LOCATION + TEMP, HUMIDITY, RAIN PROB, WIND) ---
+      const weatherDisplayContainer = document.getElementById('weather-display-container');
+      const btnWeatherUnit = document.getElementById('btn-weather-unit');
+      const btnWeatherWindUnit = document.getElementById('btn-weather-wind-unit');
+      const btnWeatherGps = document.getElementById('btn-weather-gps');
+      const weatherCurrentLocName = document.getElementById('weather-current-loc-name');
+
+      function getWmoSvg(code, isDay, sizeClass) {
+        const c = Number(code) || 0;
+        let paths = '';
+        if (c === 0) {
+          if (isDay === 0) {
+            paths = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`;
+          } else {
+            paths = `<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/>`;
+          }
+        } else if (c >= 1 && c <= 3) {
+          paths = `<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>`;
+        } else if (c === 45 || c === 48) {
+          paths = `<path d="M4 10h16M4 14h16M6 18h12M7 6h10"/>`;
+        } else if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) {
+          paths = `<path d="M17.5 15H9a6 6 0 1 1 5.7-7.8h2.8a3.8 3.8 0 1 1 0 7.8Z"/><path d="M8.5 18l-1.2 3M12.5 18l-1.2 3M16.5 18l-1.2 3"/>`;
+        } else if ((c >= 71 && c <= 77) || c === 85 || c === 86) {
+          paths = `<path d="M17.5 15H9a6 6 0 1 1 5.7-7.8h2.8a3.8 3.8 0 1 1 0 7.8Z"/><circle cx="8.5" cy="19.5" r="0.8"/><circle cx="12.5" cy="19.5" r="0.8"/><circle cx="16.5" cy="19.5" r="0.8"/>`;
+        } else if (c >= 95) {
+          paths = `<path d="M17.5 15H9a6 6 0 1 1 5.7-7.8h2.8a3.8 3.8 0 1 1 0 7.8Z"/><path d="M13 15l-2.5 4h3l-1 4"/>`;
+        } else {
+          paths = `<circle cx="12" cy="12" r="4.5"/>`;
+        }
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+      }
+
+      function formatTemp(tempC) {
+        if (tempC === null || tempC === undefined || Number.isNaN(Number(tempC))) {
+          return '--°';
+        }
+        const val = state.weather.unit === 'F' ? (Number(tempC) * 9 / 5) + 32 : Number(tempC);
+        return `${Math.round(val)}°`;
+      }
+
+      function formatWind(windKmh) {
+        if (windKmh === null || windKmh === undefined || Number.isNaN(Number(windKmh))) {
+          return '--';
+        }
+        if (state.weather.windUnit === 'mph') {
+          return `${Math.round(Number(windKmh) * 0.621371)} mph`;
+        }
+        return `${Math.round(Number(windKmh))} km/h`;
+      }
+
+      function renderWeatherDisplay() {
+        if (!weatherDisplayContainer) return;
+        const loc = state.weather.location;
+        const humText = loc.humidity !== null && loc.humidity !== undefined ? `${Math.round(loc.humidity)}%` : '--%';
+        const rainText = loc.rainProb !== null && loc.rainProb !== undefined ? `${Math.round(loc.rainProb)}%` : '--%';
+        const windText = formatWind(loc.windKmh);
+
+        weatherDisplayContainer.innerHTML = `
+          <span class="weather-loc-label" style="margin-bottom:clamp(0.4rem,1.5vh,1rem);">${loc.name || 'Ubicación Actual'}</span>
+          <div class="flex items-center justify-center" style="display:flex;align-items:center;justify-content:center;gap:clamp(0.9rem,3vw,2rem);">
+            ${getWmoSvg(loc.weatherCode, loc.isDay, 'weather-icon-single')}
+            <span class="ultra-thin-digits weather-single-temp">${formatTemp(loc.tempC)}</span>
+          </div>
+          <div class="weather-metrics-row">
+            <div class="weather-metric-item">
+              <span class="weather-metric-val">${humText}</span>
+              <span class="weather-metric-lbl">Humedad</span>
+            </div>
+            <div class="weather-metric-item">
+              <span class="weather-metric-val">${rainText}</span>
+              <span class="weather-metric-lbl">Lluvia</span>
+            </div>
+            <div class="weather-metric-item">
+              <span class="weather-metric-val">${windText}</span>
+              <span class="weather-metric-lbl">Viento</span>
+            </div>
+          </div>
+        `;
+      }
+
+      async function resolveCityName(lat, lon) {
+        try {
+          const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=10&accept-language=es`;
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const data = await res.json();
+          if (data && data.address) {
+            return data.address.city || data.address.town || data.address.village || data.address.municipality || data.address.state || null;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      async function fetchCurrentLocationWeather() {
+        const loc = state.weather.location;
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(loc.lat)}&longitude=${encodeURIComponent(loc.lon)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=precipitation_probability&forecast_days=1&timezone=auto`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.current) {
+            loc.tempC = data.current.temperature_2m;
+            loc.humidity = data.current.relative_humidity_2m ?? null;
+            loc.windKmh = data.current.wind_speed_10m ?? null;
+            loc.weatherCode = data.current.weather_code ?? 0;
+            loc.isDay = data.current.is_day ?? 1;
+            loc.updatedAt = Date.now();
+          }
+          if (data && data.hourly && Array.isArray(data.hourly.precipitation_probability)) {
+            const currentHour = new Date().getHours();
+            const prob = data.hourly.precipitation_probability[currentHour] ?? data.hourly.precipitation_probability[0];
+            if (prob !== undefined && prob !== null) {
+              loc.rainProb = prob;
+            }
+          }
+          saveState();
+          renderWeatherDisplay();
+          renderWeatherSettings();
+        } catch (err) {}
+      }
+
+      function detectGpsAndRefreshWeather(manualTrigger = false) {
+        if (!navigator.geolocation) {
+          fetchCurrentLocationWeather();
+          return;
+        }
+        if (manualTrigger && btnWeatherGps) {
+          btnWeatherGps.textContent = 'Ubicando...';
+        }
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            state.weather.location.lat = pos.coords.latitude;
+            state.weather.location.lon = pos.coords.longitude;
+            const cityName = await resolveCityName(pos.coords.latitude, pos.coords.longitude);
+            if (cityName) {
+              state.weather.location.name = cityName;
+            }
+            if (manualTrigger && btnWeatherGps) {
+              btnWeatherGps.textContent = 'Actualizar GPS';
+            }
+            saveState();
+            renderWeatherDisplay();
+            renderWeatherSettings();
+            fetchCurrentLocationWeather();
+          },
+          () => {
+            if (manualTrigger && btnWeatherGps) {
+              btnWeatherGps.textContent = 'GPS sin permiso';
+              setTimeout(() => { btnWeatherGps.textContent = 'Actualizar GPS'; }, 2000);
+            }
+            fetchCurrentLocationWeather();
+          },
+          { timeout: 8000, maximumAge: 600000 }
+        );
+      }
+
+      function renderWeatherSettings() {
+        if (!btnWeatherUnit) return;
+        btnWeatherUnit.textContent = `Unidad: °${state.weather.unit}`;
+        btnWeatherWindUnit.textContent = state.weather.windUnit === 'mph' ? 'Viento: mph' : 'Viento: km/h';
+        if (weatherCurrentLocName) {
+          weatherCurrentLocName.textContent = `${state.weather.location.name} (${formatTemp(state.weather.location.tempC)})`;
+        }
+      }
+
+      btnWeatherUnit.addEventListener('click', () => {
+        state.weather.unit = state.weather.unit === 'C' ? 'F' : 'C';
+        saveState();
+        renderWeatherDisplay();
+        renderWeatherSettings();
+      });
+
+      btnWeatherWindUnit.addEventListener('click', () => {
+        state.weather.windUnit = state.weather.windUnit === 'kmh' ? 'mph' : 'kmh';
+        saveState();
+        renderWeatherDisplay();
+        renderWeatherSettings();
+      });
+
+      btnWeatherGps.addEventListener('click', () => {
+        detectGpsAndRefreshWeather(true);
+      });
+
+      // Initialize views, position track at logical slide 0 (physical slide 1) & start loop
+      renderClockDisplay();
+      renderTimerDisplay();
+      renderStopwatchDisplay();
+      renderWeatherDisplay();
+      renderCalendarDisplay();
+      syncSettingsInputs();
+      jumpToPhysicalSlide(1);
+      detectGpsAndRefreshWeather(false);
+      setInterval(fetchCurrentLocationWeather, 20 * 60 * 1000);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
