@@ -1,2 +1,2 @@
-# TimrToMeeting
+# TimeToMeeting
 Temporizador reuniones
